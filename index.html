@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Solar System — Working Version</title>
+<style>
+    body { margin: 0; overflow: hidden; background: black; }
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lil-gui@0.19"></script>
+</head>
+<body>
+
+<script>
+// SCENE
+const scene = new THREE.Scene();
+
+// CAMERA
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 2000);
+camera.position.set(0, 150, 400);
+
+// RENDERER
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// CONTROLS
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+
+// LIGHT (Sun)
+const light = new THREE.PointLight(0xffffff, 3, 2000);
+scene.add(light);
+
+// STARS
+const starGeo = new THREE.SphereGeometry(1200, 32, 32);
+const starMat = new THREE.MeshBasicMaterial({ color: 0x111133, side: THREE.BackSide });
+scene.add(new THREE.Mesh(starGeo, starMat));
+
+// FUNCTION TO MAKE A PLANET
+function makePlanet(size, dist, speed, color) {
+    const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(size, 32, 32),
+        new THREE.MeshStandardMaterial({ color })
+    );
+
+    mesh.userData = { dist, speed, angle: Math.random()*6.28 };
+    const group = new THREE.Group();
+    group.add(mesh);
+    scene.add(group);
+
+    return { group, mesh };
+}
+
+// SUN
+const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(30, 32, 32),
+    new THREE.MeshBasicMaterial({ color: 0xFDB813 })
+);
+scene.add(sun);
+
+// PLANETS
+const solar = [
+    makePlanet(4,  50, 0.04, 0xaaaaaa), // Mercury
+    makePlanet(7,  70, 0.03, 0xffcc66), // Venus
+    makePlanet(8,  95, 0.025, 0x3399ff), // Earth
+    makePlanet(6, 120, 0.02, 0xff5533), // Mars
+    makePlanet(16, 160, 0.01, 0xd2b48c), // Jupiter
+    makePlanet(14, 200, 0.008, 0xe8d8a6), // Saturn
+    makePlanet(12, 240, 0.006, 0x7fffd4), // Uranus
+    makePlanet(12, 285, 0.005, 0x4169e1)  // Neptune
+];
+
+// ASTEROID BELT
+for (let i = 0; i < 300; i++) {
+    const asteroid = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0x888888 })
+    );
+    const dist = 140 + Math.random()*25;
+    const angle = Math.random()*Math.PI*2;
+    asteroid.position.set(
+        Math.cos(angle)*dist,
+        (Math.random()-0.5)*4,
+        Math.sin(angle)*dist
+    );
+    scene.add(asteroid);
+}
+
+// UI CONTROLS
+const gui = new lil.GUI();
+const settings = { speed: 1, follow: "None" };
+const options = ["None","Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus","Neptune"];
+
+gui.add(settings, "speed", 0.1, 5, 0.1).name("Simulation Speed");
+gui.add(settings, "follow", options).name("Follow Planet");
+
+// ANIMATION
+function animate() {
+    requestAnimationFrame(animate);
+
+    sun.rotation.y += 0.003;
+
+    solar.forEach((p,i) => {
+        const data = p.mesh.userData;
+        data.angle += data.speed * settings.speed;
+        p.group.position.x = Math.cos(data.angle) * data.dist;
+        p.group.position.z = Math.sin(data.angle) * data.dist;
+    });
+
+    if (settings.follow !== "None") {
+        const idx = options.indexOf(settings.follow) - 1;
+        camera.position.lerp(
+            solar[idx].group.position.clone().add(new THREE.Vector3(40,20,40)),
+            0.05
+        );
+        controls.target.copy(solar[idx].group.position);
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+}
+animate();
+
+// RESIZE
+window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+
+</body>
+</html>
